@@ -102,9 +102,14 @@ class ModelParser {
 
     if (rule.pattern) {
       try {
-        new RegExp(rule.pattern);
+        const standardPattern = this.convertLegacyPatternToStandard(rule.pattern);
+        new RegExp(standardPattern);
+        this.validatePatternFeatures(standardPattern);
       } catch (e) {
-        throw new Error(`字段 ${fieldName} 的 pattern 不是有效的正则表达式`);
+        if (e.message && e.message.includes('暂不支持')) {
+          throw e;
+        }
+        throw new Error(`字段 ${fieldName} 的 pattern 不是有效的正则表达式：${e.message}`);
       }
     }
 
@@ -184,6 +189,53 @@ class ModelParser {
       field: rule.field,
       unique: rule.unique || false
     };
+  }
+
+  convertLegacyPatternToStandard(pattern) {
+    const legacyPlaceholderRegex = /\{(\d+(?:,\d*)?)\}([dcCwWsxX])/g;
+    if (!legacyPlaceholderRegex.test(pattern)) {
+      return pattern;
+    }
+
+    const legacyMap = {
+      'd': '\\d',
+      'c': '[a-z]',
+      'C': '[A-Z]',
+      'w': '[a-z0-9]',
+      'W': '[a-zA-Z0-9]',
+      's': ' ',
+      'x': '[0-9a-f]',
+      'X': '[0-9A-F]'
+    };
+
+    return pattern.replace(legacyPlaceholderRegex, (match, quantifier, placeholder) => {
+      const charClass = legacyMap[placeholder];
+      return `${charClass}{${quantifier}}`;
+    });
+  }
+
+  validatePatternFeatures(pattern) {
+    const unsupportedPatterns = [
+      { regex: /\(\?=/, feature: '正向先行断言 (?=...)' },
+      { regex: /\(\?!/, feature: '负向先行断言 (?!...)' },
+      { regex: /\(\?<=/, feature: '正向后行断言 (?<=...)' },
+      { regex: /\(\?<!/, feature: '负向后行断言 (?<!...)' },
+      { regex: /\(\?<[^=!]/, feature: '命名捕获组 (?<name>...)' },
+      { regex: /\\b[^a-zA-Z_]/, feature: '单词边界 \\b' },
+      { regex: /\\B/, feature: '非单词边界 \\B' }
+    ];
+
+    const unsupportedFeatures = [];
+    for (const { regex, feature } of unsupportedPatterns) {
+      if (regex.test(pattern)) {
+        unsupportedFeatures.push(feature);
+      }
+    }
+
+    if (unsupportedFeatures.length > 0) {
+      const features = [...new Set(unsupportedFeatures)].join('、');
+      throw new Error(`正则表达式模式包含暂不支持的特性：${features}。请修改您的正则表达式。`);
+    }
   }
 }
 

@@ -156,9 +156,15 @@
                       </el-form-item>
 
                       <el-form-item v-if="currentField.rule.format === 'custom'" label="正则模式">
-                        <el-input v-model="currentField.rule.pattern" placeholder="如：USER-{4}d" />
+                        <el-input v-model="currentField.rule.pattern" placeholder="如：USER-\d{4} 或 USER-{4}d" />
                         <div class="pattern-help">
-                          <small>占位符：{n}d=数字, {n}c=小写字母, {n}C=大写字母, {n}w=小写+数字, {n}x=十六进制</small>
+                          <small>
+                            <strong>标准正则（推荐）：</strong>
+                            \d=数字, \w=字母数字下划线, [a-z]=字符范围, (abc)=捕获组, \1=反向引用, |=或, *=0+, +=1+, ?=0/1, {n,m}=量词
+                            <br/>
+                            <strong>简化格式：</strong>
+                            {n}d=数字, {n}c=小写字母, {n}C=大写字母, {n}w=小写+数字, {n}x=十六进制
+                          </small>
                         </div>
                       </el-form-item>
 
